@@ -168,49 +168,48 @@
   }
 
   /* ---------- appliquer ---------- */
-  const BASE = { g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], cl: ['ml', 10], l: ['ml', 1000] };
-  const sameBase = (a, b) => a === b || (BASE[a] && BASE[b] && BASE[a][0] === BASE[b][0]);
-  function addQty(o, q, u) {
-    if (o.unit === u) { o.qty += q; return; }
-    const v = o.qty * BASE[o.unit][1] + q * BASE[u][1];
-    o.unit = BASE[o.unit][0] === 'g' ? (v >= 1000 ? 'kg' : 'g') : (v >= 1000 ? 'l' : v >= 100 ? 'cl' : 'ml');
-    o.qty = Math.round(v / BASE[o.unit][1] * 1000) / 1000;
-  }
   const same = a => o => a.id ? o.ing === a.id : norm(o.name) === norm(a.typed);
+  /* ajoute la quantité dite à o ({ qty, unit }) ; unités impossibles à convertir (g / boîte) : on garde la nouvelle */
+  function plus(o, a, name, where) {
+    if (a.qty == null) return o.qty != null ? `${name.toLowerCase()} déjà ${where}` : `${name} ${where}`;
+    if (qteAdd(o, a.qty, a.unit, a.id)) return o.qty === a.qty && o.unit === a.unit ? `${what(a.qty, a.unit, name)} ${where}` : `${what(a.qty, a.unit, name)} en plus, ${qTxt(o.qty, o.unit)} en tout`;
+    o.qty = a.qty; o.unit = a.unit; return `${name.toLowerCase()} : ${qTxt(a.qty, a.unit)}`;
+  }
+  /* retire la quantité dite ; renvoie [texte, épuisé ?] */
+  function moins(o, a, name) {
+    if (a.qty == null || o.qty == null || !qteAdd(o, -a.qty, a.unit, a.id)) return [`${name.toLowerCase()} retiré`, true];
+    if (o.qty <= 0.0001) return [`${name.toLowerCase()} terminé`, true];
+    return [`il reste ${what(o.qty, o.unit, name)}`, false];
+  }
 
   function apply() {
-    const beforeF = JSON.parse(JSON.stringify(fridge)), beforeP = placard.slice(), said = [];
+    const beforeF = JSON.parse(JSON.stringify(fridge)), beforeP = placard.slice(), beforeQ = JSON.parse(JSON.stringify(plQte)), said = [];
     for (const a of pending) {
-      const name = label(a);
+      const name = label(a), f = fridge.find(same(a));
       if (a.op === 'add') {
-        if (a.place === 'placard') { if (!placard.includes(a.id)) placard = [...placard, a.id]; said.push(`${name} dans le placard`); continue; }
-        const f = fridge.find(same(a));
-        if (f) {
-          if (a.qty != null && f.qty != null && sameBase(f.unit, a.unit)) { addQty(f, a.qty, a.unit); said.push(`${what(a.qty, a.unit, name)} en plus`); }
-          else if (a.qty != null) { f.qty = a.qty; f.unit = a.unit; said.push(`${name.toLowerCase()} : ${qTxt(a.qty, a.unit)}`); }   /* unités différentes (g / plaquette) : on garde la nouvelle */
-          else said.push(`${name.toLowerCase()} déjà dans tes réserves`);
+        if (f) said.push(plus(f, a, name, 'dans tes réserves'));                           /* déjà dans la liste : on complète ce produit */
+        else if (a.place === 'placard') {
+          if (!placard.includes(a.id)) placard = [...placard, a.id];
+          const o = plQte[a.id] || {};
+          said.push(plus(o, a, name, 'dans le placard'));
+          if (o.qty != null) plQte[a.id] = o;
         } else {
           const o = { uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, ing: a.id || null, other: !a.id, added: Date.now() };
           if (a.qty != null) { o.qty = a.qty; o.unit = a.unit; }
           fridge.unshift(o); said.push(`${what(a.qty, a.unit, name)} ajouté`);
         }
-      } else {
-        const f = fridge.find(same(a));
-        if (f && a.qty != null && f.qty != null && sameBase(f.unit, a.unit)) {
-          addQty(f, -a.qty, a.unit);
-          if (f.qty <= 0.0001) { fridge = fridge.filter(o => o !== f); said.push(`${name.toLowerCase()} terminé`); }
-          else said.push(`il reste ${what(f.qty, f.unit, name)}`);
-        } else if (f || (a.id && placard.includes(a.id))) {
-          fridge = fridge.filter(o => !same(a)(o));
-          if (a.id) placard = placard.filter(x => x !== a.id);
-          said.push(`${name.toLowerCase()} retiré`);
-        } else said.push(`pas de ${name.toLowerCase()} dans tes réserves`);
-      }
+      } else if (f) {
+        const [t, gone] = moins(f, a, name); said.push(t);
+        if (gone) fridge = fridge.filter(o => !same(a)(o));
+      } else if (a.id && placard.includes(a.id)) {
+        const o = plQte[a.id] || {}, [t, gone] = moins(o, a, name); said.push(t);
+        if (gone) { placard = placard.filter(x => x !== a.id); delete plQte[a.id]; } else plQte[a.id] = o;
+      } else said.push(`pas de ${name.toLowerCase()} dans tes réserves`);
     }
     const n = pending.length;
     save(); renderAll(); close();
     const msg = cap(said.join(', '));
-    toast('🎤 ' + msg, () => { fridge = beforeF; placard = beforeP; save(); renderAll(); });
+    toast('🎤 ' + msg, () => { fridge = beforeF; placard = beforeP; plQte = beforeQ; save(); renderAll(); });
     speak('C’est noté. ' + msg);
     track('friscan-voix', n + (n > 1 ? ' actions' : ' action'));
   }
