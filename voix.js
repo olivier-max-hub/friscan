@@ -39,11 +39,18 @@
     t = t.replace(new RegExp('(?:\\b(?:au|à|a|dans|en|sur|aux|du)\\s+)?(?:(?:le|la|les|mon|ma|mes)\\s+)?(?:' + PLACE_WORDS + ')', 'g'), ' ');
 
     const out = []; let op = null;
-    for (let s of t.split(/\s*(?:,|\bet\b|\bpuis\b|\bainsi que\b)\s*/).map(x => x.trim()).filter(Boolean)) {
+    /* séparateurs dits (« et », virgule…) ou un nouveau verbe au milieu de la phrase */
+    const segs = t.split(/\s*(?:,|\bet\b|\bpuis\b|\bainsi que\b)\s*|\s+(?=(?:ajoute|rajoute|enl[èe]ve|retire|supprime|mets)(?:\s|$))/);
+    for (let s of segs.map(x => (x || '').trim()).filter(Boolean)) {
       let m;
       if ((m = s.match(REMOVE))) { op = 'remove'; s = s.slice(m[0].length).trim(); }
       else if ((m = s.match(ADD))) { op = 'add'; s = s.slice(m[0].length).trim(); }
       s = s.replace(/^(?:moi|nous|aussi|encore)\s+/, '');
+      for (const piece of splitItems(s)) item(piece);
+    }
+    return out;
+
+    function item(s) {
       const w = s.split(' ').filter(Boolean);
       let qty = null, unit = null, i = 0;
       if (w[i] && numOf(w[i]) !== undefined && w[i + 1]) { qty = numOf(w[i]); i++; }
@@ -51,17 +58,59 @@
       let name = w.slice(i).join(' ');
       for (let k = 0; k < 2; k++) name = name.replace(/^(?:de la |de l'|du |des |de |d'|le |la |les |l')/, '');
       name = name.trim();
-      if (!name) continue;
+      if (!name) return;
       if (qty === 1 && !unit && /^une?$/.test(w[0])) qty = null;          /* « un poulet » : article, pas une quantité */
       if (qty !== null && !unit) unit = 'p';
       const id = guessIng(name, []);
-      if (!op && !id) continue;                                            /* ni verbe ni produit connu : bruit ou phrase hors sujet */
+      if (!op && !id) return;                                              /* ni verbe ni produit connu : bruit ou phrase hors sujet */
       const canPl = !!(id && ING[id].p);
       let place = placeAll || (canPl ? 'placard' : 'frigo');
       if (!canPl) place = 'frigo';                                          /* le placard ne contient que les produits de base */
       out.push({ op: op || 'add', qty, unit, typed: name, id, place });
     }
-    return out;
+  }
+
+  /* ---------- plusieurs produits dits sans « et » ----------
+     « 250 g de beurre 6 œufs 2 litres de lait » : une quantité ou un article (du, des, de la, un, une)
+     après un nom de produit commence un nouveau produit.
+     « beurre lait farine œufs » : découpage par les noms d'ingrédients connus, si chaque mot en fait partie. */
+  const ART = /^(?:de|du|des|la|le|les|l'|d')$/;
+  const isName = w => numOf(w) === undefined && !unitOf(w) && !ART.test(w);
+  function splitItems(s) {
+    const words = s.split(' ').filter(Boolean), parts = [];
+    let cur = [];
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i], next = words[i + 1] || '';
+      const starts = numOf(w) !== undefined || /^(?:du|des)$/.test(w) || (w === 'de' && (next === 'la' || /^l'/.test(next)));
+      if (starts && cur.some(isName)) { parts.push(cur.join(' ')); cur = []; }
+      cur.push(w);
+    }
+    if (cur.length) parts.push(cur.join(' '));
+    return parts.flatMap(splitByNames);
+  }
+  /* noms et mots-clés des ingrédients, sans accents ni pluriel */
+  const sing = s => s.split(' ').map(w => w.length > 3 ? w.replace(/[sx]$/, '') : w).join(' ');
+  let KW = null;
+  function keywords() {
+    if (KW) return KW;
+    KW = new Set();
+    for (const d of Object.values(ING)) { if (d.old) continue; for (const k of [d.n, ...d.k]) { const n = sing(norm(k).trim()); if (n) KW.add(n); } }
+    return KW;
+  }
+  function splitByNames(p) {
+    const first = p.split(' ')[0];
+    if (numOf(first) !== undefined && !/^une?$/.test(first)) return [p];   /* « 2 l de lait » : un seul produit */
+    const head = p.match(/^(?:de la |de l'|du |des |de |d'|le |la |les |l'|une? )?/)[0];
+    const words = p.slice(head.length).split(' ').filter(Boolean);
+    if (words.length < 2) return [p];
+    const kw = keywords(), found = [];
+    for (let i = 0; i < words.length;) {
+      let j = words.length;
+      while (j > i && !kw.has(sing(norm(words.slice(i, j).join(' ')).trim()))) j--;
+      if (j === i) return [p];                                              /* un mot inconnu (« beurre doux ») : on garde tel quel */
+      found.push(words.slice(i, j).join(' ')); i = j;
+    }
+    return found.length > 1 ? [head + found[0], ...found.slice(1)] : [p];
   }
   window.friscanVoix = { parse };
 
