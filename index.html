@@ -299,6 +299,35 @@ body.v-scan .chef-f{display:none}
 .fnote a{color:#14532d;font-weight:800}
 .fwarn{background:#fff1e6;border:1px solid #f0a868;border-radius:12px;padding:8px 12px;color:#7a2e00!important;font-weight:800}
 .fcrus{background:#fff6e0;border:1px solid #e9c44a;border-radius:12px;padding:8px 12px;color:#3a2a00!important;font-weight:800}
+/* 29/11 : ajout à la voix (voix.js) */
+.hasmic input{padding-right:54px}
+.micb{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:#f08a24;color:#fff;font-size:1.2rem;line-height:1;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.micb[hidden]{display:none}
+.micb:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.qte{display:inline-block;margin-left:6px;padding:0 7px;border-radius:99px;background:#e3f6f8;color:var(--deep);font-size:.85rem;font-weight:700;white-space:nowrap}
+body.vopen{overflow:hidden}
+.vsheet{position:fixed;inset:0;z-index:60;background:rgba(10,40,45,.45);display:flex;align-items:flex-end;justify-content:center}
+.vsheet[hidden]{display:none}
+.vbox{width:100%;max-width:720px;max-height:88vh;overflow:auto;background:#fff;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 24px rgba(0,0,0,.2);text-align:center}
+.vhead{margin:4px 0 6px;font:700 1.6rem/1.1 Economica,"Arial Narrow",Arial,sans-serif;color:var(--deep)}
+.vheard{margin:0 0 10px;font-weight:700;font-size:1.1rem;color:var(--acc);min-height:1.5em}
+.vmic{width:76px;height:76px;border-radius:50%;border:0;background:#f08a24;color:#fff;font-size:2rem;cursor:pointer;margin:6px auto 10px;display:block}
+.vmic.on{background:var(--ko);animation:vpulse 1.2s infinite}
+@keyframes vpulse{0%{box-shadow:0 0 0 0 rgba(194,85,58,.5)}70%{box-shadow:0 0 0 18px rgba(194,85,58,0)}100%{box-shadow:0 0 0 0 rgba(194,85,58,0)}}
+.vacts{text-align:left}
+.vact{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 8px;padding:9px 0;border-top:1px solid var(--line)}
+.vact:first-child{border-top:0}
+.vact b{font-size:1.15rem;min-width:0}
+.vact b small{display:block;font-size:.85rem}
+.vact .x{grid-column:3;grid-row:1}
+.vact select,.vact .vwhere{grid-column:2;justify-self:start}
+.vact select{padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.vwhere{font-weight:700;font-size:.95rem}
+.vrow{display:flex;gap:8px;margin-top:12px}
+.vrow .btn{flex:1;margin:0;white-space:nowrap;padding:12px 8px;font-size:1.1rem;min-width:0}
+.vtag{font-size:.85rem;font-weight:700;padding:2px 9px;border-radius:99px;color:#fff;background:var(--ok)}
+.vtag.rem{background:var(--ko)}
+.vrow .vno,.vrow .vagain{background:#e9f1f2;color:var(--deep)}
 </style>
 </head>
 <body>
@@ -310,6 +339,7 @@ body.v-scan .chef-f{display:none}
     <p class="sub" id="sub">&nbsp;</p>
     <div id="hdrFrigo" class="field">
       <input id="add" type="search" placeholder="Ajouter un produit (ex. courgette, œufs…)" autocomplete="off" aria-label="Ajouter un produit à la main">
+      <button type="button" class="micb" id="micb" aria-label="Ajouter ou retirer des produits à la voix" hidden>🎤</button>
       <div class="sugg" id="sugg" hidden></div>
     </div>
     <div id="hdrChrono" class="field" hidden><input id="qc" type="search" placeholder="Rechercher par nom" autocomplete="off" aria-label="Rechercher une recette rapide par son nom"></div>
@@ -403,6 +433,15 @@ body.v-scan .chef-f{display:none}
 <nav aria-label="Navigation">
   <a href="#scan" data-v="scan" class="scanbtn"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#e3f6f8"/><path d="M11 13v14M14 13v14M16.5 13v14M20 13v14M23 13v14M25.5 13v14M29 13v14" stroke="#0f6b78" stroke-width="1.8"/><path d="M8 20h24" stroke="#ff8a65" stroke-width="2"/></svg>Scanner un code-barres à la maison ou en magasin</a>
 </nav>
+<div class="vsheet" id="vsheet" role="dialog" aria-modal="true" aria-labelledby="vhead" hidden>
+  <div class="vbox">
+    <button type="button" class="vmic" aria-label="Parler ou arrêter l’écoute">🎤</button>
+    <p class="vhead" id="vhead">Je t’écoute…</p>
+    <p class="vheard"></p>
+    <div class="vacts"></div>
+    <div class="vrow"><button type="button" class="btn vno">Annuler</button><button type="button" class="btn vagain" hidden>Redire</button><button type="button" class="btn vok" hidden>✓ Valider</button></div>
+  </div>
+</div>
 <div id="toast" role="status" aria-live="polite"><span id="toastTxt"></span><button id="toastUndo" hidden>Annuler</button></div>
 
 <script src="data.js?v=24"></script>
@@ -423,7 +462,7 @@ const store = {
 };
 const pale = g => GROUPS[g] ? GROUPS[g].c + '55' : '#eef8fb';
 
-const VERSION = '61';
+const VERSION = '62';
 let fridge = store.get('fridge', []);
 /* nettoyage : produits reliés à un ingrédient qui n'existe plus */
 if (!Array.isArray(fridge)) fridge = [];
@@ -609,11 +648,19 @@ function renderFridge() {
         </div>` : '';
       return `<div class="item${open ? ' open' : ''}" data-uid="${f.uid}" style="--pale:${pale(g)}">
         <div class="pic">${pic}</div>
-        <div class="txt" data-edit="${f.uid}" title="Toucher pour modifier"><b>${esc(f.name)}</b>${dlcBadge(f)}${meta ? `<small>${esc(meta)}</small>` : ''}
+        <div class="txt" data-edit="${f.uid}" title="Toucher pour modifier"><b>${esc(f.name)}</b>${f.qty != null ? `<span class="qte">${esc(qteTxt(f))}</span>` : ''}${dlcBadge(f)}${meta ? `<small>${esc(meta)}</small>` : ''}
           ${!open && !ask && !f.dlc ? '<small class="hint">Toucher pour ajouter une date</small>' : ''}${panel}</div>
         <button class="x" data-del="${f.uid}" aria-label="Retirer ${esc(f.name)}">×</button></div>`;
     }).join('')}</div>`).join('');
 }
+/* quantité ajoutée à la voix (voix.js) : « 250 g », « 2 l », « 6 », « 1 boîte » */
+function qteTxt(f) {
+  const q = (Math.round(f.qty * 100) / 100).toString().replace('.', ',');
+  if (!f.unit || f.unit === 'p') return q;
+  const u = f.qty > 1 && !/^(g|kg|l|cl|ml)$/.test(f.unit) ? (f.unit === 'bocal' ? 'bocaux' : f.unit + 's') : f.unit;
+  return q + ' ' + u;
+}
+window.qteTxt = qteTxt;
 const itemOf = el => fridge.find(f => f.uid === el.closest('[data-uid]')?.dataset.uid);
 let editing = null;
 $('#fridgeList').addEventListener('click', e => {
@@ -1340,5 +1387,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   document.addEventListener("click",function(e){if(!pop.hidden&&!pop.contains(e.target)&&!th.contains(e.target))show(false)});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")show(false)})})();
 </script>
+<script src="voix.js?v=1"></script>
 </body>
 </html>
