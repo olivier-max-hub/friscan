@@ -462,7 +462,7 @@ const store = {
 };
 const pale = g => GROUPS[g] ? GROUPS[g].c + '55' : '#eef8fb';
 
-const VERSION = '63';
+const VERSION = '64';
 let fridge = store.get('fridge', []);
 /* nettoyage : produits reliés à un ingrédient qui n'existe plus */
 if (!Array.isArray(fridge)) fridge = [];
@@ -608,13 +608,27 @@ document.addEventListener('click', e => {
     toast(n > 1 ? `${n} produits ajoutés à tes réserves` : '1 produit ajouté à tes réserves'); track('friscan-ajout', 'produits de base (' + n + ')');
   }
 });
+/* 29/11 : les ingrédients cochés dans « Mon placard » sont aussi listés avec les autres produits, dans leur famille
+   (sauf s'ils sont déjà dans les réserves) */
+const placardItems = () => placard.filter(id => ING[id] && !fridge.some(f => f.ing === id));
+function placardRow(id) {
+  const d = ING[id];
+  return `<div class="item" style="--pale:${pale(d.g)}"><div class="pic">${d.e}</div>
+    <div class="txt"><b>${esc(d.n)}</b><small>🗄️ Dans mon placard</small></div>
+    <button class="x" data-pldel="${id}" aria-label="Retirer ${esc(d.n)} du placard">×</button></div>`;
+}
 function renderFridge() {
   const box = $('#fridgeList');
   if (!fridge.length) {
+    const pl = placardItems(), byP = {};
+    for (const id of pl) (byP[ING[id].g] ||= []).push(id);
+    const plList = pl.length ? Object.keys(GROUPS).filter(g => byP[g]).map(g => `
+      <h2 style="--cat:${GROUPS[g].c}">${GROUPS[g].n} · ${byP[g].length}</h2>
+      <div class="items">${byP[g].map(placardRow).join('')}</div>`).join('') : '';
     box.innerHTML = `<div class="cats"><a class="catb" href="#scan" style="--c1:#bfe8ee;--c2:#8fd3dd"><span><b>Tes réserves sont vides</b><small>Scanne ton premier produit ou ajoute-le à la main, frigo ou placard.</small></span><img class="mzill" src="../cookapli/mascotte/frigo.webp" alt="" width="477" height="500"></a></div>
       <div class="bases"><b>Démarre en un geste</b><small>Coche les produits de base que tu as presque toujours. Tu pourras en ajouter d'autres ensuite.</small>
       <div class="bases-l">${BASES.filter(id => ING[id]).map(id => `<button type="button" class="pill" data-base="${id}" aria-pressed="${basesSel.includes(id)}">${ING[id].e} ${esc(ING[id].n)}</button>`).join('')}</div>
-      <button type="button" class="btn" id="basesOk"${basesSel.length ? '' : ' disabled'}>${basesSel.length ? `Ajouter ${basesSel.length > 1 ? `ces ${basesSel.length} produits` : 'ce produit'} à mes réserves` : 'Coche au moins un produit'}</button></div>`;
+      <button type="button" class="btn" id="basesOk"${basesSel.length ? '' : ' disabled'}>${basesSel.length ? `Ajouter ${basesSel.length > 1 ? `ces ${basesSel.length} produits` : 'ce produit'} à mes réserves` : 'Coche au moins un produit'}</button></div>` + plList;
     return;
   }
   const urg = urgentItems();
@@ -623,6 +637,7 @@ function renderFridge() {
     <span class="tag ko">Voir les recettes anti-gaspi →</span></span><span class="ill">⏰</span></a></div>` : '';
   const byG = {};
   for (const f of fridge) { const g = f.ing ? ING[f.ing].g : f.other ? 'autre' : 'inconnu'; (byG[g] ||= []).push(f); }
+  for (const id of placardItems()) (byG[ING[id].g] ||= []).push({ pl: id });
   /* dans chaque famille : les dates les plus proches d'abord */
   const ord = f => { const n = daysLeft(f); return n === null ? 1e6 : n; };
   const dated = fridge.some(f => f.dlc && daysLeft(f) >= 0);
@@ -635,6 +650,7 @@ function renderFridge() {
   box.innerHTML = banner + remind + Object.keys(GROUPS).filter(g => byG[g]).map(g => `
     <h2 style="--cat:${GROUPS[g].c}">${GROUPS[g].n} · ${byG[g].length}</h2>
     <div class="items">${byG[g].sort((a, b) => ord(a) - ord(b)).map(f => {
+      if (f.pl) return placardRow(f.pl);
       const d = f.ing && ING[f.ing];
       const pic = f.img ? `<img src="${esc(f.img)}" alt="" loading="lazy">` : (d ? d.e : f.other ? '🛒' : '❓');
       const meta = [d && d.n !== f.name ? d.n : '', f.brand].filter(Boolean).join(' · ');
@@ -665,6 +681,13 @@ const itemOf = el => fridge.find(f => f.uid === el.closest('[data-uid]')?.datase
 let editing = null;
 $('#fridgeList').addEventListener('click', e => {
   if (e.target.closest('[data-gaspi]')) { setFilter('gaspi', true); return; }
+  const pld = e.target.closest('[data-pldel]');
+  if (pld) {
+    const id = pld.dataset.pldel, before = placard.slice();
+    placard = placard.filter(x => x !== id); save(); renderAll();
+    toast(`${ING[id].n} retiré du placard`, () => { placard = before; save(); renderAll(); });
+    return;
+  }
   const del = e.target.closest('[data-del]');
   if (del) {
     const i = fridge.findIndex(f => f.uid === del.dataset.del); if (i < 0) return;
@@ -1286,7 +1309,7 @@ function route() {
   updateSub();
 }
 function updateSub() {
-  const n = fridge.length;
+  const n = fridge.length + placardItems().length;
   const ok = RECETTES.filter(r => { if (!okR(r)) return false; const a = analyse(r); return !a.missing.length && a.used; }).length
     + mine.list.filter(m => { if (!okM(m)) return false; const a = analyseMine(m); return !a.missing.length && !a.unk && a.used; }).length;
   $('#sub').innerHTML = `<span class="nw">${n} produit${n > 1 ? 's' : ''} dans tes réserves</span> · <span class="nw">${ok} recette${ok > 1 ? 's' : ''} possible${ok > 1 ? 's' : ''}</span>`;
