@@ -1,14 +1,67 @@
-/* Friscan — ajouter ou retirer des produits à la voix (29/11/2026)
+/* Cookapli — ajouter ou retirer des produits des réserves à la voix (29/11/2026)
    « ajoute 250 g de beurre », « j'ai acheté 2 litres de lait et 6 œufs », « il n'y a plus de farine »…
    Reconnaissance vocale du navigateur (Chrome, Safari), puis une fenêtre de confirmation avant tout changement.
-   Utilise les variables et fonctions de index.html : ING, fridge, placard, save, renderAll, toast, track, guessIng, norm, esc. */
+   Utilisé par Friscan (Mes réserves) et par l'accueil Cookapli (pages de profil).
+   Il faut data.js (ING) et qte.js. La page peut fournir window.VOIX_HOTE = { lire, ecrire, toast, track, guessIng } ;
+   sinon les réserves sont lues et écrites directement dans le stockage du téléphone (mêmes clés que Friscan).
+   Tout bouton portant l'attribut data-voix ouvre l'écoute. */
 (function () {
   'use strict';
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const micb = document.getElementById('micb'), sheet = document.getElementById('vsheet');
-  if (!SR || !micb || !sheet) return;            /* Firefox : pas de reconnaissance vocale, le bouton reste caché */
-  micb.hidden = false;
-  document.getElementById('hdrFrigo').classList.add('hasmic');
+  if (!SR || typeof ING === 'undefined') return;  /* Firefox : pas de reconnaissance vocale, les boutons restent cachés */
+  document.documentElement.classList.add('voix-ok');
+
+  /* ---------- la page hôte ---------- */
+  const norm = s => ' ' + String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function guessDefaut(name) {
+    const txt = norm(name); let best = null, bi = 1e9, bl = 0;
+    for (const [id, d] of Object.entries(ING)) { if (d.old) continue; for (const k of d.k) { const pat = ' ' + norm(k).trim() + (k.endsWith(' ') ? ' ' : ''); const i = txt.indexOf(pat); if (i >= 0 && (i < bi || (i === bi && pat.length > bl))) { best = id; bi = i; bl = pat.length; } } }
+    return best;
+  }
+  const H = Object.assign({
+    lire: () => { const R = qteReserves(); return { fr: R.fr, pl: R.pl, plQ: R.plQ }; },
+    ecrire: S => { try { localStorage.setItem('friscan.fridge', JSON.stringify(S.fr)); localStorage.setItem('friscan.placard', JSON.stringify(S.pl)); localStorage.setItem('friscan.placardQte', JSON.stringify(S.plQ)); } catch (e) {} },
+    toast: m => { try { window.toast ? window.toast(m) : alert(m); } catch (e) {} },
+    track: () => {},
+    guessIng: guessDefaut,
+  }, window.VOIX_HOTE || {});
+  const guessIng = n => H.guessIng(n), toast = (m, u) => H.toast(m, u), track = (a, b) => { try { H.track(a, b); } catch (e) {} };
+
+  /* ---------- la fenêtre (créée ici si la page ne l'a pas déjà) ---------- */
+  let sheet = document.getElementById('vsheet');
+  if (!sheet) {
+    const st = document.createElement('style');
+    st.textContent = `#vsheet{position:fixed;inset:0;z-index:1000;background:rgba(10,40,45,.45);display:flex;align-items:flex-end;justify-content:center;font-family:inherit}
+#vsheet[hidden]{display:none}body.vopen{overflow:hidden}
+#vsheet .vbox{width:100%;max-width:720px;max-height:88vh;overflow:auto;background:#fff;color:#1f2a24;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 24px rgba(0,0,0,.2);text-align:center}
+#vsheet .vhead{margin:4px 0 6px;font-size:1.6rem;font-weight:700;line-height:1.1;color:#0b4f59}
+#vsheet .vheard{margin:0 0 10px;font-weight:700;font-size:1.1rem;color:#0f6b78;min-height:1.5em}
+#vsheet .vmic{width:76px;height:76px;border-radius:50%;border:0;background:#f08a24;color:#fff;font-size:2rem;cursor:pointer;margin:6px auto 10px;display:block}
+#vsheet .vmic.on{background:#c2553a;animation:vpulse 1.2s infinite}
+@keyframes vpulse{0%{box-shadow:0 0 0 0 rgba(194,85,58,.5)}70%{box-shadow:0 0 0 18px rgba(194,85,58,0)}100%{box-shadow:0 0 0 0 rgba(194,85,58,0)}}
+#vsheet .vacts{text-align:left}
+#vsheet .vact{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 8px;padding:9px 0;border-top:1px solid #d3e6ea}
+#vsheet .vact:first-child{border-top:0}
+#vsheet .vact b{font-size:1.15rem;min-width:0}#vsheet .vact b small{display:block;font-size:.85rem}
+#vsheet .vact .x{grid-column:3;grid-row:1;width:32px;height:32px;border-radius:50%;border:1px solid #d3e6ea;background:#eef8fb;cursor:pointer;font-size:1.1rem}
+#vsheet .vact select,#vsheet .vact .vwhere{grid-column:2;justify-self:start}
+#vsheet .vact select{padding:5px 8px;border:1px solid #d3e6ea;border-radius:10px;background:#fff;font:inherit}
+#vsheet .vwhere{font-weight:700;font-size:.95rem}
+#vsheet .vtag{font-size:.85rem;font-weight:700;padding:2px 9px;border-radius:99px;color:#fff;background:#2f8f4e}#vsheet .vtag.rem{background:#c2553a}
+#vsheet .vrow{display:flex;gap:8px;margin-top:12px}
+#vsheet .vrow button{flex:1;min-width:0;white-space:nowrap;padding:12px 8px;font:inherit;font-size:1.1rem;font-weight:700;border:0;border-radius:99px;cursor:pointer;background:#0f6b78;color:#fff}
+#vsheet .vrow .vno,#vsheet .vrow .vagain{background:#e9f1f2;color:#0b4f59}#vsheet [hidden]{display:none}`;
+    document.head.appendChild(st);
+    sheet = document.createElement('div'); sheet.className = 'vsheet'; sheet.id = 'vsheet'; sheet.hidden = true;
+    sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-modal', 'true'); sheet.setAttribute('aria-labelledby', 'vhead');
+    sheet.innerHTML = `<div class="vbox"><button type="button" class="vmic" aria-label="Parler ou arrêter l’écoute">🎤</button><p class="vhead" id="vhead">Je t’écoute…</p><p class="vheard"></p><div class="vacts"></div>
+      <div class="vrow"><button type="button" class="btn vno">Annuler</button><button type="button" class="btn vagain" hidden>Redire</button><button type="button" class="btn vok" hidden>✓ Valider</button></div></div>`;
+    document.body.appendChild(sheet);
+  }
+  /* bouton de Friscan (déjà dans la page) */
+  const micb = document.getElementById('micb');
+  if (micb) { micb.hidden = false; micb.setAttribute('data-voix', ''); const hf = document.getElementById('hdrFrigo'); if (hf) hf.classList.add('hasmic'); }
 
   /* ---------- comprendre la phrase ---------- */
   const NUM = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50, cent: 100, demi: 0.5, demie: 0.5 };
@@ -183,7 +236,8 @@
   }
 
   function apply() {
-    const beforeF = JSON.parse(JSON.stringify(fridge)), beforeP = placard.slice(), beforeQ = JSON.parse(JSON.stringify(plQte)), said = [];
+    const S0 = H.lire(), before = JSON.parse(JSON.stringify(S0)), said = [];
+    let fridge = JSON.parse(JSON.stringify(S0.fr)), placard = S0.pl.slice(); const plQte = JSON.parse(JSON.stringify(S0.plQ));
     for (const a of pending) {
       const name = label(a), f = fridge.find(same(a));
       if (a.op === 'add') {
@@ -207,9 +261,9 @@
       } else said.push(`pas de ${name.toLowerCase()} dans tes réserves`);
     }
     const n = pending.length;
-    save(); renderAll(); close();
+    H.ecrire({ fr: fridge, pl: placard, plQ: plQte }); close();
     const msg = cap(said.join(', '));
-    toast('🎤 ' + msg, () => { fridge = beforeF; placard = beforeP; plQte = beforeQ; save(); renderAll(); });
+    toast('🎤 ' + msg, () => H.ecrire(before));
     speak('C’est noté. ' + msg);
     track('friscan-voix', n + (n > 1 ? ' actions' : ' action'));
   }
@@ -221,7 +275,8 @@
   }
 
   /* ---------- événements ---------- */
-  micb.addEventListener('click', listen);
+  /* tous les boutons micro de la page, y compris ceux ajoutés plus tard (pages de profil copiées) */
+  document.addEventListener('click', e => { const b = e.target.closest('[data-voix]'); if (b) { e.preventDefault(); listen(); } });
   $v('.vmic').addEventListener('click', () => { if (listening) { try { rec.stop(); } catch (e) {} } else listen(); });
   $v('.vagain').addEventListener('click', listen);
   $v('.vno').addEventListener('click', close);

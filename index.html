@@ -465,7 +465,7 @@ const store = {
 };
 const pale = g => GROUPS[g] ? GROUPS[g].c + '55' : '#eef8fb';
 
-const VERSION = '67';
+const VERSION = '68';
 let fridge = store.get('fridge', []);
 /* nettoyage : produits reliés à un ingrédient qui n'existe plus */
 if (!Array.isArray(fridge)) fridge = [];
@@ -1467,6 +1467,11 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   document.addEventListener("click",function(e){if(!pop.hidden&&!pop.contains(e.target)&&!th.contains(e.target))show(false)});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")show(false)})})();
 </script>
-<script src="voix.js?v=4"></script>
+<script>
+/* ajout à la voix (voix.js) : il lit et modifie les réserves de cette page */
+window.VOIX_HOTE = { lire: () => ({ fr: fridge, pl: placard, plQ: plQte }), ecrire: S => { fridge = S.fr; placard = S.pl; plQte = S.plQ; save(); renderAll(); },
+  toast: (m, u) => toast(m, u), track: (a, b) => track(a, b), guessIng: n => guessIng(n, []) };
+</script>
+<script src="voix.js?v=5"></script>
 </body>
 </html>
