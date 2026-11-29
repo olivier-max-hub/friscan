@@ -447,6 +447,7 @@ body.vopen{overflow:hidden}
 <div id="toast" role="status" aria-live="polite"><span id="toastTxt"></span><button id="toastUndo" hidden>Annuler</button></div>
 
 <script src="data.js?v=24"></script>
+<script src="qte.js?v=1"></script>
 <script src="../cookapli/budget.js?v=3"></script>
 <script src="../cookapli/filtres.js?v=3"></script>
 <script src="../cookapli/batch.js?v=1"></script>
@@ -464,7 +465,7 @@ const store = {
 };
 const pale = g => GROUPS[g] ? GROUPS[g].c + '55' : '#eef8fb';
 
-const VERSION = '65';
+const VERSION = '66';
 let fridge = store.get('fridge', []);
 /* nettoyage : produits reliés à un ingrédient qui n'existe plus */
 if (!Array.isArray(fridge)) fridge = [];
@@ -677,77 +678,7 @@ function renderFridge() {
         <button class="x" data-del="${f.uid}" aria-label="Retirer ${esc(f.name)}">×</button></div>`;
     }).join('')}</div>`).join('');
 }
-/* quantité ajoutée à la voix (voix.js) : « 250 g », « 2 l », « 6 », « 1 boîte » */
-function qteTxt(f) {
-  const q = (Math.round(f.qty * 100) / 100).toString().replace('.', ',');
-  if (!f.unit || f.unit === 'p') return q;
-  const u = f.qty > 1 && !/^(g|kg|l|cl|ml)$/.test(f.unit) ? (f.unit === 'bocal' ? 'bocaux' : f.unit + 's') : f.unit;
-  return q + ' ' + u;
-}
-window.qteTxt = qteTxt;
-
-/* ---------- quantités en réserve (29/11) ----------
-   Conversions entre g, kg, ml, cl, l et pièces, avec la densité (d) et le poids d'une pièce (pu) du référentiel. */
-const METRIC = { g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], cl: ['ml', 10], l: ['ml', 1000] };
-function qteConv(q, from, to, id) {
-  from = from || 'p'; to = to || 'p';
-  if (from === to) return q;
-  const d = (id && ING[id]) || {}, dens = d.d || 1, pu = d.pu;
-  const base = u => METRIC[u] ? METRIC[u] : u === 'p' ? ['p', 1] : null;
-  const a = base(from), b = base(to);
-  if (!a || !b) return null;                                   /* boîte, sachet… : seulement avec la même unité */
-  let v = q * a[1];
-  if (a[0] !== b[0]) {
-    const g = a[0] === 'g' ? v : a[0] === 'ml' ? v * dens : pu ? v * pu : null;
-    if (g == null) return null;
-    v = b[0] === 'g' ? g : b[0] === 'ml' ? g / dens : pu ? g / pu : null;
-    if (v == null) return null;
-  }
-  return v / b[1];
-}
-/* ajoute (ou retire si q < 0) une quantité à o = { qty, unit } ; false si les unités ne se convertissent pas */
-function qteAdd(o, q, u, id) {
-  if (o.qty == null) { if (q < 0) return false; o.qty = q; o.unit = u; return true; }
-  const c = qteConv(q, u, o.unit, id); if (c == null) return false;
-  o.qty += c;
-  if (METRIC[o.unit]) {                                        /* garde une unité lisible : 1200 g → 1,2 kg */
-    const v = o.qty * METRIC[o.unit][1];
-    o.unit = METRIC[o.unit][0] === 'g' ? (v >= 1000 ? 'kg' : 'g') : (v >= 1000 ? 'l' : v >= 100 ? 'cl' : 'ml');
-    o.qty = v / METRIC[o.unit][1];
-  }
-  o.qty = Math.round(o.qty * 1000) / 1000;
-  return true;
-}
-window.qteAdd = qteAdd;
-/* quantité écrite dans une recette → [{ q, u }] : « 200 g », « 2 à 3 », « 1 noix », « 2 c. à s. », « 2 jaunes + 1 entier » */
-function recetteQte(str, id) {
-  if (!str) return null;
-  const out = [], base = id && ING[id] && ING[id].u === 'ml' ? 'ml' : 'g';
-  for (const part of String(str).split('+')) {
-    const m = part.trim().toLowerCase().match(/^(\d+(?:[.,]\d+)?)(?:\s*\/\s*(\d+))?(?:\s*(?:à|-|–)\s*\d+(?:[.,]\d+)?)?\s*(.*)$/);
-    if (!m) return null;
-    let q = parseFloat(m[1].replace(',', '.')) / (m[2] ? +m[2] : 1), r = m[3], u = 'p', x;
-    if ((x = r.match(/^(kg|g|gr|mg|l|cl|dl|ml)\b/))) { u = { gr: 'g', mg: 'g', dl: 'cl' }[x[1]] || x[1]; if (x[1] === 'mg') q /= 1000; if (x[1] === 'dl') q *= 10; }
-    else if (/^(c\.?\s*à\s*s|cuill?[eè]?r?e?s?\.?\s*à\s*soupe|cs\b)/.test(r)) { q *= 15; u = base; }
-    else if (/^(c\.?\s*à\s*c|cuill?[eè]?r?e?s?\.?\s*à\s*caf|cc\b)/.test(r)) { q *= 5; u = base; }
-    else if (/^noix\b/.test(r)) { q *= 10; u = 'g'; }
-    else if (/^noisettes?\b/.test(r)) { q *= 5; u = 'g'; }
-    else if (/^filets?\b/.test(r)) { q *= 10; u = base; }
-    else if (/^poignées?\b/.test(r)) { q *= 30; u = 'g'; }
-    else if (/^pincées?\b/.test(r)) { q *= 1; u = 'g'; }
-    else if (/^peu\b/.test(r)) { q *= 5; u = base; }
-    else if ((x = r.match(/^(?:petite |grosse )?(tranche|boîte|sachet|pot|brique|gousse|botte|plaquette|paquet)s?\b/))) u = x[1];
-    out.push({ q, u });
-  }
-  return out;
-}
-/* retire une quantité de recette d'un objet { qty, unit } ; renvoie true si la quantité a pu être déduite */
-function qteUse(o, str, id, k) {
-  const parts = recetteQte(str, id); if (!parts || o.qty == null) return false;
-  let tot = 0;
-  for (const p of parts) { const c = qteConv(p.q * (k || 1), p.u, o.unit, id); if (c == null) return false; tot += c; }
-  return qteAdd(o, -tot, o.unit, id);
-}
+/* quantités : fonctions communes dans qte.js (qteTxt, qteConv, qteAdd, qteLire, qteSomme, qteBesoin, qtePrendre) */
 const QUNITS = [['g', 'g'], ['kg', 'kg'], ['ml', 'ml'], ['cl', 'cl'], ['l', 'l'], ['p', 'pièce(s)']];
 /* champ « Quantité » dans le panneau d'un produit ; key = 'f:<uid>' (réserves) ou 'p:<id>' (placard) */
 function qteEditor(key, o, id) {
@@ -888,7 +819,8 @@ function addToCourses(items, src) {
   const before = JSON.stringify(l);
   for (const { id, qty } of items) {
     const same = l.find(x => !x.done && x.ing === id);
-    if (same) { if (qty && !same.qty.includes(qty)) same.qty.push(qty); if (src && !same.src.includes(src)) same.src.push(src); }
+    /* deux recettes qui demandent chacune « 200 g » : les deux quantités sont gardées (la même recette ajoutée deux fois ne compte qu'une fois) */
+    if (same) { const nouv = !src || !same.src.includes(src); if (qty && nouv) same.qty.push(qty); if (src && nouv) same.src.push(src); }
     else l.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: ING[id].n, raw: ING[id].n, ing: id, qty: qty ? [qty] : [], src: src ? [src] : [], done: false, added: Date.now() });
   }
   try { localStorage.setItem('cookapli.courses', JSON.stringify(l)); } catch (e) {}
@@ -1196,7 +1128,7 @@ function renderRecipe(id, silent, keepScroll) {
   const n = persSel[r.id] || r.pers, k = n / r.pers;
   const fromFridge = r.ing.filter(x => inFridge(x[0]));
   /* placard avec une quantité connue : on la déduit aussi (29/11) */
-  const fromPl = r.ing.filter(x => !inFridge(x[0]) && placard.includes(x[0]) && plQte[x[0]] && recetteQte(x[1], x[0]));
+  const fromPl = r.ing.filter(x => !inFridge(x[0]) && placard.includes(x[0]) && plQte[x[0]] && qteBesoin(x[1], x[0], 1));
   v.innerHTML = `
     ${window.CookFiltres && CookFiltres.oeufsCrus(r.n, r.crus) ? `<p class="note fcrus">${esc(CookFiltres.AVERT_CRUS)}</p>` : ''}
     ${FA.length && !okR(r) ? `<p class="note fwarn">⚠️ Cette recette ne respecte pas tes préférences : ${esc(CookFiltres.libelle(CookFiltres.raisons(CookFiltres.texteFriscan(r, ING), FA)))}.</p>` : ''}
@@ -1229,23 +1161,29 @@ function renderRecipe(id, silent, keepScroll) {
   const b = $('#cooked');
   if (b) b.onclick = () => {
     const before = JSON.parse(JSON.stringify(fridge)), beforeP = placard.slice(), beforeQ = JSON.parse(JSON.stringify(plQte));
-    const done = new Set();
-    /* quantité connue : on déduit celle de la recette (pour le nombre de personnes choisi) ; sinon on retire un exemplaire */
+    /* 29/11 : on retire seulement la quantité de la recette (pour le nombre de personnes choisi), en commençant par
+       les produits qui périment le plus tôt ; ce qui reste en stock est gardé. Sans quantité connue, le produit est gardé. */
+    const done = new Set(), gardes = [];
     for (const x of fromFridge) {
       const i = x[0]; if (done.has(i)) continue; done.add(i);
-      const c = fridge.map((f, k) => [f, k]).filter(([f]) => alts(i).includes(f.ing))
-        .sort((p, q) => (daysLeft(p[0]) ?? 1e6) - (daysLeft(q[0]) ?? 1e6))[0];
-      if (!c) continue;
-      const f = c[0];
-      if (f.qty != null) { if (qteUse(f, x[1], f.ing, k) && f.qty <= 0.0001) fridge.splice(fridge.indexOf(f), 1); }   /* quantité illisible (« 1 peu »…) : on garde le produit */
-      else fridge.splice(fridge.indexOf(f), 1);
+      const items = fridge.filter(f => alts(i).includes(f.ing)).sort((p, q) => (daysLeft(p) ?? 1e6) - (daysLeft(q) ?? 1e6));
+      let besoin = qteBesoin(x[1], i, k);
+      if (!besoin || !items.some(f => f.qty != null)) { gardes.push(ING[i].n.toLowerCase()); continue; }
+      for (const f of items) {
+        if (besoin.q <= 0.0005) break;
+        if (f.qty == null) continue;
+        const reste = qtePrendre(f, besoin, f.ing);
+        if (reste) besoin = reste;
+      }
     }
+    fridge = fridge.filter(f => f.qty == null || f.qty > 0);
     for (const x of fromPl) {
-      const o = plQte[x[0]];
-      if (qteUse(o, x[1], x[0], k) && o.qty <= 0.0001) { delete plQte[x[0]]; placard = placard.filter(p => p !== x[0]); }
+      const o = plQte[x[0]], b = qteBesoin(x[1], x[0], k);
+      if (b && qtePrendre(o, b, x[0]) && o.qty <= 0) { delete plQte[x[0]]; placard = placard.filter(p => p !== x[0]); }
     }
     save(); renderAll(); location.hash = lastRec;
-    toast('Réserves mises à jour', () => { fridge = before; placard = beforeP; plQte = beforeQ; save(); renderAll(); }); track('friscan-cuisine', r.n);
+    toast(gardes.length ? `Réserves mises à jour. Gardé faute de quantité : ${gardes.join(', ')}` : 'Réserves mises à jour',
+      () => { fridge = before; placard = beforeP; plQte = beforeQ; save(); renderAll(); }); track('friscan-cuisine', r.n);
   };
   if (!keepScroll) window.scrollTo(0, 0);
 }
@@ -1349,14 +1287,15 @@ async function lookup(code) {
   res.innerHTML = `<div class="result" style="--pale:${pale(g)}">
     <div class="top"><div class="pic">${p.image_front_small_url ? `<img src="${esc(p.image_front_small_url)}" alt="">` : (ing ? ING[ing].e : '❓')}</div>
     <div><b>${esc(name)}</b><span class="note">${esc([brand, p.quantity].filter(Boolean).join(' · '))}</span></div></div>
-    ${resultForm(code, name, brand, ing, p.image_front_small_url)}</div>`;
+    ${resultForm(code, name, brand, ing, p.image_front_small_url, qteSomme([p.quantity], ing))}</div>`;
   bindResult();
 }
-function resultForm(code, name, brand, ing, img) {
+function resultForm(code, name, brand, ing, img, qte) {
   return `<form id="rform" data-code="${esc(code)}" data-brand="${esc(brand)}" data-img="${esc(img || '')}" style="display:grid;gap:10px">
     ${name ? `<input type="hidden" id="rname" value="${esc(name)}">` : `<label for="rname">Nom du produit</label><input type="text" id="rname" required placeholder="ex. Crème fraîche">`}
     <label for="ring">${ing ? 'Reconnu comme' : 'C’est quoi comme ingrédient ?'}</label>
     <select id="ring">${ingOptions(ing)}</select>
+    <div class="edit" style="margin:0">${qteEditor('scan', qte, ing).replace('for="q-scan"', 'for="rqn"').replace('id="q-scan" data-qn="scan"', 'id="rqn"').replace(' data-qu="scan"', ' id="rqu"').replace(/<button[^>]*data-qx[^>]*>.*?<\/button>/, '')}</div>
     <label for="rdlc">À consommer avant <span class="note">(facultatif, regarde l’emballage)</span></label>
     <div class="row" style="gap:6px;align-items:center"><input type="date" id="rdlc" min="${isoPlus(-30)}">${dlcButtons('data-rplus')}</div>
     <div class="row"><button class="btn" type="submit">＋ Ajouter aux réserves</button><button class="btn alt" type="button" id="rescan">Scanner un autre</button></div></form>`;
@@ -1366,7 +1305,8 @@ function bindResult() {
   f.addEventListener('submit', e => {
     e.preventDefault();
     const name = $('#rname').value.trim() || 'Produit'; const v = $('#ring').value; const ing = v === '_autre' ? null : (v || guessIng(name, []));
-    addItem({ name, ing, other: v === '_autre', code: f.dataset.code, brand: f.dataset.brand, img: f.dataset.img || null, dlc: $('#rdlc').value || null });
+    const qv = parseFloat(String($('#rqn').value).replace(',', '.')), qo = isFinite(qv) && qv > 0 ? { qty: qv, unit: $('#rqu').value } : {};
+    addItem({ name, ing, other: v === '_autre', code: f.dataset.code, brand: f.dataset.brand, img: f.dataset.img || null, dlc: $('#rdlc').value || null, ...qo });
     const coche = FROM_COURSES ? cocherCourses(name, ing) : null;
     toast(coche ? `${name} ajouté à tes réserves, « ${coche} » coché dans ta liste` : `${name} ajouté à tes réserves`);
     $('#result').innerHTML = ''; startCam();
@@ -1517,6 +1457,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   document.addEventListener("click",function(e){if(!pop.hidden&&!pop.contains(e.target)&&!th.contains(e.target))show(false)});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")show(false)})})();
 </script>
-<script src="voix.js?v=3"></script>
+<script src="voix.js?v=4"></script>
 </body>
 </html>

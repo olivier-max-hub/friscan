@@ -118,7 +118,7 @@
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   const label = a => a.id ? ING[a.id].n : cap(a.typed);
   const qTxt = (q, u) => window.qteTxt({ qty: q, unit: u });
-  const what = (q, u, n) => { n = n.toLowerCase(); if (q == null) return n; const t = qTxt(q, u); return u === 'p' ? t + ' ' + n : t + (/^[aeiouyhéèêœ]/.test(n) ? " d'" : ' de ') + n; };
+  const what = (q, u, n) => { n = n.toLowerCase(); if (q == null) return n; const t = qTxt(q, u); return u === 'p' ? t + ' ' + (q <= 1 ? n.replace(/s$/, '') : n) : t + (/^[aeiouyhéèêœ]/.test(n) ? " d'" : ' de ') + n; };
 
   /* ---------- fenêtre ---------- */
   const $v = s => sheet.querySelector(s);
