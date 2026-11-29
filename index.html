@@ -447,7 +447,7 @@ body.vopen{overflow:hidden}
 <div id="toast" role="status" aria-live="polite"><span id="toastTxt"></span><button id="toastUndo" hidden>Annuler</button></div>
 
 <script src="data.js?v=24"></script>
-<script src="qte.js?v=1"></script>
+<script src="qte.js?v=2"></script>
 <script src="../cookapli/budget.js?v=3"></script>
 <script src="../cookapli/filtres.js?v=3"></script>
 <script src="../cookapli/batch.js?v=1"></script>
@@ -465,7 +465,7 @@ const store = {
 };
 const pale = g => GROUPS[g] ? GROUPS[g].c + '55' : '#eef8fb';
 
-const VERSION = '66';
+const VERSION = '67';
 let fridge = store.get('fridge', []);
 /* nettoyage : produits reliés à un ingrédient qui n'existe plus */
 if (!Array.isArray(fridge)) fridge = [];
@@ -800,11 +800,19 @@ function urgentUsed(ids) {
   }
   return out;
 }
+/* 29/11 : les quantités comptent. Un ingrédient en réserve mais en quantité insuffisante pour le nombre de personnes choisi
+   est « manquant », avec la quantité qui manque (manque[id] = { q, u }). Sans quantité connue, il compte comme disponible. */
+const reserves = () => ({ fr: fridge, pl: placard, plQ: plQte, eq: EQUIV });
 function analyse(r) {
-  const req = r.ing.filter(x => !x[2]);
-  const missing = req.filter(x => !have(x[0])).map(x => x[0]);
+  const req = r.ing.filter(x => !x[2]), R = reserves(), k = persK(r), manque = {};
+  const missing = req.filter(x => {
+    if (!have(x[0])) return true;
+    const e = qteEtat(x[0], x[1], k, R);
+    if (e.etat === 'manque') { manque[x[0]] = { qty: e.q, unit: e.u }; return true; }
+    return false;
+  }).map(x => x[0]);
   const used = r.ing.filter(x => inFridge(x[0])).length;
-  return { missing, used, unk: 0, urgent: urgentUsed(r.ing.map(x => x[0])), okCount: req.length - missing.length, total: req.length };
+  return { missing, manque, used, unk: 0, urgent: urgentUsed(r.ing.map(x => x[0])), okCount: req.length - missing.length, total: req.length };
 }
 function analyseMine(m) {
   const missing = m.ings.filter(i => !have(i));
@@ -832,7 +840,7 @@ const missBtn = (a, key) => a.missing.length ? `<button type="button" class="add
 function tags(a, mine) {
   let t = a.missing.length === 0
     ? `<span class="tag ok">✓ ${mine && a.unk ? 'Tu as tout ce que Cookapli reconnaît' : 'Tu as tout'}</span>`
-    : `<span class="tag ko">Il manque : ${esc(a.missing.slice(0, 4).map(m => ING[m].n.toLowerCase()).join(', '))}${a.missing.length > 4 ? '…' : ''}</span>`;
+    : `<span class="tag ko">Il manque : ${esc(a.missing.slice(0, 4).map(m => ING[m].n.toLowerCase() + (a.manque && a.manque[m] ? ` (${qteTxt(a.manque[m])})` : '')).join(', '))}${a.missing.length > 4 ? '…' : ''}</span>`;
   if (a.urgent.length) t += ` <span class="tag warn">⏰ ${esc(a.urgent.map(f => f.name.toLowerCase()).join(', '))}</span>`;
   return t;
 }
@@ -928,7 +936,8 @@ function renderRecipes() {
 }
 function missingOf(key) {
   if (key.startsWith('r:')) { const r = RECETTES.find(x => x.id === key.slice(2)); if (!r) return null; const a = analyse(r);
-    return { src: r.n, items: a.missing.map(id => { const x = r.ing.find(y => y[0] === id); return { id, qty: x && x[1] ? qtyScale(x[1], persK(r)) : '' }; }) }; }
+    /* en quantité insuffisante : seulement ce qui manque part dans la liste de courses */
+    return { src: r.n, items: a.missing.map(id => { const x = r.ing.find(y => y[0] === id); return { id, qty: a.manque[id] ? qteTxt(a.manque[id]) : x && x[1] ? qtyScale(x[1], persK(r)) : '' }; }) }; }
   const m = mine.list.find(x => x.slug === key.slice(2)); if (!m) return null;
   return { src: m.n, items: analyseMine(m).missing.map(id => ({ id, qty: '' })) };
 }
@@ -1145,8 +1154,8 @@ function renderRecipe(id, silent, keepScroll) {
       ${budgetPill(r, n)}
     </div>
     <div class="rsec"><h3>Ingrédients</h3><div class="rbox"><ul>${r.ing.map(([i, qty, opt, lbl]) => {
-      const h = have(i); const cls = h ? 'have' : (opt ? 'opt' : 'miss');
-      return `<li class="${cls}"><span class="m">${h ? '✓' : opt ? '·' : '✗'}</span><span>${qty ? esc(qtyScale(qty, k)) + ' – ' : ''}${esc(lbl || ING[i].n)}${opt ? ' <em>(facultatif)</em>' : ''}${!h && !opt ? ' <em>à acheter</em>' : ''}</span></li>`;
+      const mq = !opt && a.manque[i], h = have(i) && !mq; const cls = h ? 'have' : (opt ? 'opt' : 'miss');
+      return `<li class="${cls}"><span class="m">${h ? '✓' : opt ? '·' : '✗'}</span><span>${qty ? esc(qtyScale(qty, k)) + ' – ' : ''}${esc(lbl || ING[i].n)}${opt ? ' <em>(facultatif)</em>' : ''}${mq ? ` <em>il en manque ${esc(qteTxt(mq))}</em>` : !h && !opt ? ' <em>à acheter</em>' : ''}</span></li>`;
     }).join('')}</ul>${k !== 1 ? `<p class="persnote">Quantités calculées pour ${n} personne${n > 1 ? 's' : ''}. Les quantités écrites dans les étapes restent celles de la recette d’origine (${r.pers} personne${r.pers > 1 ? 's' : ''}).</p>` : ''}</div></div>
     ${a.missing.length ? `<div class="row" style="margin:10px 0 0;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="toCourses">🛒 Ajouter ${a.missing.length > 1 ? `les ${a.missing.length} ingrédients manquants` : 'l’ingrédient manquant'} à ma liste de courses</button><a class="btn alt" href="${COURSES_URL}">Voir ma liste</a></div>` : ''}
     <div class="rsec"><h3>Préparation</h3><div class="rsteps">${r.steps.map((s, n) => `<div class="rstep"><span class="rnum">${n + 1}</span><p>${esc(s)}</p></div>`).join('')}</div></div>
@@ -1168,7 +1177,8 @@ function renderRecipe(id, silent, keepScroll) {
       const i = x[0]; if (done.has(i)) continue; done.add(i);
       const items = fridge.filter(f => alts(i).includes(f.ing)).sort((p, q) => (daysLeft(p) ?? 1e6) - (daysLeft(q) ?? 1e6));
       let besoin = qteBesoin(x[1], i, k);
-      if (!besoin || !items.some(f => f.qty != null)) { gardes.push(ING[i].n.toLowerCase()); continue; }
+      if (!besoin) continue;                                                     /* la recette ne donne pas de quantité */
+      if (!items.some(f => f.qty != null)) { gardes.push(ING[i].n.toLowerCase()); continue; }
       for (const f of items) {
         if (besoin.q <= 0.0005) break;
         if (f.qty == null) continue;

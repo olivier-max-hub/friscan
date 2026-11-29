@@ -85,6 +85,81 @@ function qteSomme(list, id) {
   return o.qty == null ? null : o;
 }
 
+/* ---------- réserves et recettes ---------- */
+/* les réserves enregistrées sur le téléphone (mêmes clés que Friscan) */
+function qteReserves() {
+  var get = function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+  var fr = get('friscan.fridge', []), pl = get('friscan.placard', null), plQ = get('friscan.placardQte', {});
+  if (!Array.isArray(fr)) fr = [];
+  if (!Array.isArray(pl)) pl = typeof PLACARD_DEFAUT !== 'undefined' ? PLACARD_DEFAUT : [];
+  if (!plQ || typeof plQ !== 'object') plQ = {};
+  return { fr: fr, pl: pl, plQ: plQ, eq: typeof SUBST !== 'undefined' ? SUBST : {} };
+}
+/* quantité disponible d'un ingrédient (équivalents compris) → { has, q, u } ;
+   q = null si au moins un produit n'a pas de quantité connue (on ne peut pas compter) */
+function qteDispo(id, R, u) {
+  var ids = [id].concat(R.eq[id] || []), items = R.fr.filter(function (f) { return f.ing && ids.indexOf(f.ing) >= 0; });
+  var pls = ids.filter(function (x) { return R.pl.indexOf(x) >= 0 && !items.some(function (f) { return f.ing === x; }); });
+  if (!items.length && !pls.length) return { has: false, q: 0, u: u };
+  var tot = 0;
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].qty == null) return { has: true, q: null, u: u };
+    var c = qteConv(items[i].qty, items[i].unit, u, items[i].ing); if (c == null) return { has: true, q: null, u: u };
+    tot += c;
+  }
+  for (var j = 0; j < pls.length; j++) {
+    var o = R.plQ[pls[j]]; if (!o || o.qty == null) return { has: true, q: null, u: u };
+    var c2 = qteConv(o.qty, o.unit, u, pls[j]); if (c2 == null) return { has: true, q: null, u: u };
+    tot += c2;
+  }
+  return { has: true, q: tot, u: u };
+}
+/* état d'un ingrédient de recette (ligne str, k fois la recette) par rapport aux réserves R :
+   'absent' (pas en réserve), 'manque' (pas assez : q / u = ce qu'il manque), 'ok' (assez, ou quantité inconnue) */
+function qteEtat(id, str, k, R) {
+  var b = qteBesoin(str, id, k);
+  var d = qteDispo(id, R, b ? b.u : 'g');
+  if (!d.has) return { etat: 'absent', besoin: b };
+  if (!b || d.q == null || d.q >= b.q * 0.98) return { etat: 'ok', besoin: b };
+  var m = b.q - d.q;
+  if (b.u === 'p' || !QTE_METRIC[b.u]) m = Math.ceil(m - 0.05);              /* 0,4 œuf manquant → 1 œuf */
+  else m = Math.ceil(m * 100) / 100;
+  return { etat: 'manque', q: m, u: b.u, besoin: b };
+}
+
+/* « J'ai fait cette recette » hors de Friscan (Livre de recettes) : lignes = [{ id, t }] (ingrédient reconnu, texte de la ligne),
+   k = multiplicateur de quantités. Retire seulement ce que la recette utilise, produits qui périment le plus tôt d'abord.
+   Renvoie { pris: [noms], gardes: [noms sans quantité connue], annuler: fonction } */
+function qteCuisiner(lignes, k) {
+  var R = qteReserves(), avant = { f: localStorage.getItem('friscan.fridge'), p: localStorage.getItem('friscan.placard'), q: localStorage.getItem('friscan.placardQte') };
+  var vus = {}, pris = [], gardes = [], nom = function (id) { return typeof ING !== 'undefined' && ING[id] ? ING[id].n.toLowerCase() : id; };
+  lignes.forEach(function (l) {
+    if (!l.id || vus[l.id]) return; vus[l.id] = 1;
+    var ids = [l.id].concat(R.eq[l.id] || []);
+    var items = R.fr.filter(function (f) { return f.ing && ids.indexOf(f.ing) >= 0; })
+      .sort(function (a, b) { return (a.dlc || '9999') < (b.dlc || '9999') ? -1 : (a.dlc || '9999') > (b.dlc || '9999') ? 1 : 0; });
+    var pls = ids.filter(function (x) { return R.pl.indexOf(x) >= 0; });
+    if (!items.length && !pls.length) return;                                   /* pas en réserve */
+    var b = qteBesoin(l.t, l.id, k);
+    var avecQ = items.filter(function (f) { return f.qty != null; }), plAvecQ = pls.filter(function (x) { return R.plQ[x] && R.plQ[x].qty != null; });
+    if (!b) return;                                                              /* la recette ne donne pas de quantité (« sel ») */
+    if (!avecQ.length && !plAvecQ.length) { gardes.push(nom(l.id)); return; }    /* quantité en réserve inconnue */
+    for (var i = 0; i < avecQ.length && b.q > 0.0005; i++) { var r = qtePrendre(avecQ[i], b, avecQ[i].ing); if (r) b = r; }
+    for (var j = 0; j < plAvecQ.length && b.q > 0.0005; j++) {
+      var o = R.plQ[plAvecQ[j]], r2 = qtePrendre(o, b, plAvecQ[j]); if (r2) b = r2;
+      if (o.qty <= 0) { delete R.plQ[plAvecQ[j]]; R.pl = R.pl.filter(function (x) { return x !== plAvecQ[j]; }); }
+    }
+    pris.push(nom(l.id));
+  });
+  R.fr = R.fr.filter(function (f) { return f.qty == null || f.qty > 0; });
+  try {
+    localStorage.setItem('friscan.fridge', JSON.stringify(R.fr)); localStorage.setItem('friscan.placard', JSON.stringify(R.pl)); localStorage.setItem('friscan.placardQte', JSON.stringify(R.plQ));
+  } catch (e) {}
+  return { pris: pris, gardes: gardes, annuler: function () {
+    try { ['f', 'p', 'q'].forEach(function (c) { var k2 = { f: 'friscan.fridge', p: 'friscan.placard', q: 'friscan.placardQte' }[c]; if (avant[c] == null) localStorage.removeItem(k2); else localStorage.setItem(k2, avant[c]); }); } catch (e) {}
+  } };
+}
+
 /* quantité demandée par une ligne de recette pour k fois la recette → { q, u } ou null si illisible */
 function qteBesoin(str, id, k) {
   var parts = qteLire(str, id); if (!parts) return null;
