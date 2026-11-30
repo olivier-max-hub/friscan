@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mes réserves · Cookapli</title>
-<meta name="description" content="Scanne tes réserves, frigo et placard, et prépare un bon repas">
+<meta name="description" content="Scanne tes réserves et prépare un bon repas">
 <meta name="theme-color" content="#0f6b78">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -365,7 +365,7 @@ body.vopen{overflow:hidden}
       <div class="pills" id="rapides"></div>
     </div>
     <div class="card">
-      <h3>Mon placard</h3>
+      <h3>Mes réserves de base</h3>
       <p class="note">Ce que tu as presque toujours chez toi. Ces ingrédients comptent comme disponibles pour les recettes.</p>
       <div class="pills" id="placard"></div>
     </div>
@@ -465,7 +465,7 @@ const store = {
 };
 const pale = g => GROUPS[g] ? GROUPS[g].c + '55' : '#eef8fb';
 
-const VERSION = '68';
+const VERSION = '69';
 let fridge = store.get('fridge', []);
 /* nettoyage : produits reliés à un ingrédient qui n'existe plus */
 if (!Array.isArray(fridge)) fridge = [];
@@ -621,9 +621,9 @@ function placardRow(id) {
   const d = ING[id], q = plQte[id], open = editing === 'p:' + id;
   return `<div class="item${open ? ' open' : ''}" style="--pale:${pale(d.g)}"><div class="pic">${d.e}</div>
     <div class="txt" data-edit="p:${id}" title="Toucher pour indiquer la quantité"><b>${esc(d.n)}</b>${q && q.qty != null ? `<span class="qte">${esc(qteTxt(q))}</span>` : ''}
-      <small>${!open && !(q && q.qty != null) ? '🗄️ Placard · quantité ? (toucher)' : '🗄️ Dans mon placard'}</small>
+      <small>${!open && !(q && q.qty != null) ? '🗄️ Réserve de base · quantité ? (toucher)' : '🗄️ Dans mes réserves de base'}</small>
       ${open ? `<div class="edit">${qteEditor('p:' + id, q, id)}</div>` : ''}</div>
-    <button class="x" data-pldel="${id}" aria-label="Retirer ${esc(d.n)} du placard">×</button></div>`;
+    <button class="x" data-pldel="${id}" aria-label="Retirer ${esc(d.n)} de tes réserves">×</button></div>`;
 }
 function renderFridge() {
   const box = $('#fridgeList');
@@ -633,7 +633,7 @@ function renderFridge() {
     const plList = pl.length ? Object.keys(GROUPS).filter(g => byP[g]).map(g => `
       <h2 style="--cat:${GROUPS[g].c}">${GROUPS[g].n} · ${byP[g].length}</h2>
       <div class="items">${byP[g].map(placardRow).join('')}</div>`).join('') : '';
-    box.innerHTML = `<div class="cats"><a class="catb" href="#scan" style="--c1:#bfe8ee;--c2:#8fd3dd"><span><b>Tes réserves sont vides</b><small>Scanne ton premier produit ou ajoute-le à la main, frigo ou placard.</small></span><img class="mzill" src="../cookapli/mascotte/frigo.webp" alt="" width="477" height="500"></a></div>
+    box.innerHTML = `<div class="cats"><a class="catb" href="#scan" style="--c1:#bfe8ee;--c2:#8fd3dd"><span><b>Tes réserves sont vides</b><small>Scanne ton premier produit ou ajoute-le à la main.</small></span><img class="mzill" src="../cookapli/mascotte/frigo.webp" alt="" width="477" height="500"></a></div>
       <div class="bases"><b>Démarre en un geste</b><small>Coche les produits de base que tu as presque toujours. Tu pourras en ajouter d'autres ensuite.</small>
       <div class="bases-l">${BASES.filter(id => ING[id]).map(id => `<button type="button" class="pill" data-base="${id}" aria-pressed="${basesSel.includes(id)}">${ING[id].e} ${esc(ING[id].n)}</button>`).join('')}</div>
       <button type="button" class="btn" id="basesOk"${basesSel.length ? '' : ' disabled'}>${basesSel.length ? `Ajouter ${basesSel.length > 1 ? `ces ${basesSel.length} produits` : 'ce produit'} à mes réserves` : 'Coche au moins un produit'}</button></div>` + plList;
@@ -703,7 +703,7 @@ $('#fridgeList').addEventListener('click', e => {
   if (pld) {
     const id = pld.dataset.pldel, before = placard.slice(), q = plQte[id];
     placard = placard.filter(x => x !== id); delete plQte[id]; save(); renderAll();
-    toast(`${ING[id].n} retiré du placard`, () => { placard = before; if (q) plQte[id] = q; save(); renderAll(); });
+    toast(`${ING[id].n} retiré de tes réserves`, () => { placard = before; if (q) plQte[id] = q; save(); renderAll(); });
     return;
   }
   const qx = e.target.closest('[data-qx]');
@@ -922,7 +922,7 @@ function renderRecipes() {
   const box = $('#recList');
   const status = noteFiltres() + (mine.state ? `<p class="note src">${mine.state}</p>` : '');
   if (!list.length) {
-    const msg = !fridge.length ? ['Ajoute des produits', 'Renseigne ce qu’il y a dans ton frigo et ton placard pour voir les recettes possibles.', '#frigo', '📷']
+    const msg = !fridge.length ? ['Ajoute des produits', 'Renseigne ce qu’il y a dans tes réserves pour voir les recettes possibles.', '#frigo', '📷']
       : filter === 'gaspi' ? ['Rien d’urgent', 'Aucun produit à consommer dans les 3 jours. Ajoute des dates en touchant tes produits.', '#frigo', '⏰']
       : filter === 'ok' ? ['Pas encore de recette complète', 'Regarde celles où il ne manque qu’un ou deux ingrédients.', null, '🤏']
       : q ? ['Aucune recette trouvée', 'Essaie un autre mot.', null, '🔍']
@@ -1472,6 +1472,6 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 window.VOIX_HOTE = { lire: () => ({ fr: fridge, pl: placard, plQ: plQte }), ecrire: S => { fridge = S.fr; placard = S.pl; plQte = S.plQ; save(); renderAll(); },
   toast: (m, u) => toast(m, u), track: (a, b) => track(a, b), guessIng: n => guessIng(n, []) };
 </script>
-<script src="voix.js?v=5"></script>
+<script src="voix.js?v=6"></script>
 </body>
 </html>

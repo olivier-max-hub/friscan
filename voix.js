@@ -169,7 +169,9 @@
 
   /* ---------- textes ---------- */
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-  const label = a => a.id ? ING[a.id].n : cap(a.typed);
+  /* 30/11 : pour ces ingrédients, on garde le nom dit (« tomates pelées », « coulis »…) ; ils comptent quand même comme l'ingrédient pour les recettes */
+  const GARDE_NOM = { sauce_tomate: 1 };
+  const label = a => !a.id ? cap(a.typed) : GARDE_NOM[a.id] && a.typed ? cap(a.typed) : ING[a.id].n;
   const qTxt = (q, u) => window.qteTxt({ qty: q, unit: u });
   const what = (q, u, n) => { n = n.toLowerCase(); if (q == null) return n; const t = qTxt(q, u); return u === 'p' ? t + ' ' + (q <= 1 ? n.replace(/s$/, '') : n) : t + (/^[aeiouyhéèêœ]/.test(n) ? " d'" : ' de ') + n; };
 
@@ -197,7 +199,7 @@
     $v('.vacts').innerHTML = pending.map((a, i) => {
       const canPl = a.id && ING[a.id].p, q = a.qty != null ? qTxt(a.qty, a.unit) : '';
       const where = a.op !== 'add' ? '' : canPl
-        ? `<select data-vi="${i}" aria-label="Où ranger ${esc(label(a))}"><option value="frigo"${a.place === 'frigo' ? ' selected' : ''}>Réserves</option><option value="placard"${a.place === 'placard' ? ' selected' : ''}>Placard</option></select>`
+        ? `<select data-vi="${i}" aria-label="Où ranger ${esc(label(a))}"><option value="frigo"${a.place === 'frigo' ? ' selected' : ''}>Réserves</option><option value="placard"${a.place === 'placard' ? ' selected' : ''}>Réserves de base</option></select>`
         : '<span class="vwhere">Réserves</span>';
       return `<div class="vact"><span class="vtag${a.op === 'add' ? '' : ' rem'}">${a.op === 'add' ? 'Ajouter' : 'Retirer'}</span>
         <b>${a.id ? ING[a.id].e + ' ' : '🛒 '}${esc((q ? q + ' · ' : '') + label(a))}${a.id ? '' : '<small>produit non reconnu, gardé tel quel</small>'}</b>
@@ -221,7 +223,7 @@
   }
 
   /* ---------- appliquer ---------- */
-  const same = a => o => a.id ? o.ing === a.id : norm(o.name) === norm(a.typed);
+  const same = a => o => a.id && !GARDE_NOM[a.id] ? o.ing === a.id : norm(o.name) === norm(label(a));
   /* ajoute la quantité dite à o ({ qty, unit }) ; unités impossibles à convertir (g / boîte) : on garde la nouvelle */
   function plus(o, a, name, where) {
     if (a.qty == null) return o.qty != null ? `${name.toLowerCase()} déjà ${where}` : `${name} ${where}`;
@@ -239,13 +241,14 @@
     const S0 = H.lire(), before = JSON.parse(JSON.stringify(S0)), said = [];
     let fridge = JSON.parse(JSON.stringify(S0.fr)), placard = S0.pl.slice(); const plQte = JSON.parse(JSON.stringify(S0.plQ));
     for (const a of pending) {
-      const name = label(a), f = fridge.find(same(a));
+      /* « il n'y a plus de sauce tomate » retire aussi les « tomates pelées » : même ingrédient */
+      const name = label(a), f = fridge.find(same(a)) || (a.op !== 'add' && a.id ? fridge.find(o => o.ing === a.id) : undefined);
       if (a.op === 'add') {
         if (f) said.push(plus(f, a, name, 'dans tes réserves'));                           /* déjà dans la liste : on complète ce produit */
         else if (a.place === 'placard') {
           if (!placard.includes(a.id)) placard = [...placard, a.id];
           const o = plQte[a.id] || {};
-          said.push(plus(o, a, name, 'dans le placard'));
+          said.push(plus(o, a, name, 'dans tes réserves de base'));
           if (o.qty != null) plQte[a.id] = o;
         } else {
           const o = { uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, ing: a.id || null, other: !a.id, added: Date.now() };
@@ -254,7 +257,7 @@
         }
       } else if (f) {
         const [t, gone] = moins(f, a, name); said.push(t);
-        if (gone) fridge = fridge.filter(o => !same(a)(o));
+        if (gone) fridge = fridge.filter(o => o !== f);
       } else if (a.id && placard.includes(a.id)) {
         const o = plQte[a.id] || {}, [t, gone] = moins(o, a, name); said.push(t);
         if (gone) { placard = placard.filter(x => x !== a.id); delete plQte[a.id]; } else plQte[a.id] = o;
