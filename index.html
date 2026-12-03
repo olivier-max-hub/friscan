@@ -63,6 +63,8 @@ h2{font:700 1.15rem Economica,"Arial Narrow",Arial,sans-serif;margin:22px 0 10px
 h2:first-child{margin-top:4px}
 .btn{border:1px solid var(--acc);background:var(--acc);color:var(--on);padding:9px 22px;border-radius:99px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px;font-weight:700}
 .btn.alt{background:#fff;color:var(--acc)}
+.chefbtn{background:#fff1b8;color:#0b4f59;border-color:#e0c25a;font-weight:700}
+.chefline{margin:0 0 12px;display:flex;justify-content:center}
 .btn:disabled{opacity:.55;cursor:default}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .note{margin:0;color:var(--mute);font-size:.95rem}
@@ -1158,7 +1160,7 @@ function renderRecipe(id, silent, keepScroll) {
       return `<li class="${cls}"><span class="m">${h ? '✓' : opt ? '·' : '✗'}</span><span>${qty ? esc(qtyScale(qty, k)) + ' – ' : ''}${esc(lbl || ING[i].n)}${opt ? ' <em>(facultatif)</em>' : ''}${mq ? ` <em>il en manque ${esc(qteTxt(mq))}</em>` : !h && !opt ? ' <em>à acheter</em>' : ''}</span></li>`;
     }).join('')}</ul>${k !== 1 ? `<p class="persnote">Quantités calculées pour ${n} personne${n > 1 ? 's' : ''}. Les quantités écrites dans les étapes restent celles de la recette d’origine (${r.pers} personne${r.pers > 1 ? 's' : ''}).</p>` : ''}</div></div>
     ${a.missing.length ? `<div class="row" style="margin:10px 0 0;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="toCourses">🛒 Ajouter ${a.missing.length > 1 ? `les ${a.missing.length} ingrédients manquants` : 'l’ingrédient manquant'} à ma liste de courses</button><a class="btn alt" href="${COURSES_URL}">Voir ma liste</a></div>` : ''}
-    <div class="rsec"><h3>Préparation</h3><div class="rsteps">${r.steps.map((s, n) => `<div class="rstep"><span class="rnum">${n + 1}</span><p>${esc(s)}</p></div>`).join('')}</div></div>
+    <div class="rsec"><h3>Préparation</h3><p class="chefline"><button type="button" class="btn chefbtn" id="chefBtn">▶ Voir la recette avec un chef</button></p><div class="rsteps">${r.steps.map((s, n) => `<div class="rstep"><span class="rnum">${n + 1}</span><p>${esc(s)}</p></div>`).join('')}</div></div>
     <div id="batchInfo"></div>
     ${fromFridge.length || fromPl.length ? `<div class="card mzcard"><img class="mzgoute" src="${MZ}goute.webp" alt="" width="264" height="502"><h3>Bon appétit !</h3><p class="note">Une fois le plat préparé, retire de tes réserves les produits utilisés : ${esc(fromFridge.concat(fromPl).map(x => ING[x[0]].n.toLowerCase()).join(', '))}. Les quantités connues sont déduites.</p><div><button class="btn" id="cooked">🍽️ J’ai cuisiné ça</button></div></div>` : ''}`;
   if (window.CookBatch) CookBatch.monter($('#batchInfo'), r.n);
@@ -1167,6 +1169,16 @@ function renderRecipe(id, silent, keepScroll) {
   v.querySelectorAll('[data-pers]').forEach(bt => bt.onclick = () => { persSel[r.id] = Math.min(30, Math.max(1, n + +bt.dataset.pers)); renderRecipe(id, true, true); });
   const tc = $('#toCourses');
   if (tc) tc.onclick = () => { const x = missingOf('r:' + r.id); addToCourses(x.items, x.src); tc.disabled = true; tc.textContent = '✓ Ajouté à ta liste de courses'; };
+  /* 03/12/2026 — « Voir la recette avec un chef » : même lecteur que le Livre (Léa ou Hugo). Sans voix enregistrée, c'est la voix de l'appareil qui lit. */
+  const chb = $('#chefBtn');
+  if (chb) chb.onclick = () => {
+    const R = { name: r.n, cat: r.cat, type: '', notes: [], steps: r.steps.slice(),
+      ingredients: r.ing.map(([i, qty, opt, lbl]) => (qty ? qtyScale(qty, k) + ' ' : '') + String(lbl || ING[i].n).toLowerCase() + (opt ? ' (facultatif)' : '')) };
+    const go = () => window.ChefVideo.open(R, 0);
+    if (window.ChefVideo) return go();
+    const sc = document.createElement('script'); sc.src = '../recettes/chef-video.js'; sc.onload = go;
+    sc.onerror = () => toast('La vidéo du chef n’est pas disponible pour le moment.'); document.head.appendChild(sc);
+  };
   const b = $('#cooked');
   if (b) b.onclick = () => {
     const before = JSON.parse(JSON.stringify(fridge)), beforeP = placard.slice(), beforeQ = JSON.parse(JSON.stringify(plQte));
