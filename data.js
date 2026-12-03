@@ -185,6 +185,8 @@ const ING = {
   rhubarbe:      { n: 'Rhubarbe',           e: '🌿', g: 'legume',   k: ['rhubarbe'], t: ['en:rhubarbs'], u: 'g', pu: 150, r: 'fl', kc: 20 },
   germes_soja:   { n: 'Germes de soja',     e: '🌱', g: 'legume',   k: ['germes de soja', 'pousses de soja', 'germes'], t: ['en:bean-sprouts'], u: 'g', r: 'fl', kc: 30 },
   figue:         { n: 'Figues',             e: '🫐', g: 'legume',   k: ['figue'], t: ['en:figs'], u: 'p', pu: 50, r: 'fl', kc: 70 },
+  blette:        { n: 'Blettes',            e: '🥬', g: 'legume',   k: ['blette', 'bette', 'cotes de blette'], t: ['en:chards', 'en:swiss-chards'], u: 'g', r: 'fl', kc: 20 },
+  grenade:       { n: 'Grenade',            e: '🍎', g: 'legume',   k: ['grenade'], t: ['en:pomegranates'], u: 'p', pu: 300, r: 'fl', kc: 80 },
   pomme:         { n: 'Pommes',             e: '🍎', g: 'legume',   k: ['pomme'], t: ['en:apples'], u: 'p', pu: 150, r: 'fl', kc: 55 },
   banane:        { n: 'Bananes',            e: '🍌', g: 'legume',   k: ['banane'], t: ['en:bananas'], u: 'p', pu: 120, r: 'fl', kc: 90 },
 
