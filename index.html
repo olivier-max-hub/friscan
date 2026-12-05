@@ -893,6 +893,7 @@ function renderChrono() {
   if (PETIT_BUDGET) { list.forEach(x => { x.pp = x.m ? ppM(x.m) : ppR(x.r); }); list.sort((x, y) => x.pp - y.pp || x.min - y.min); }
   /* recettes de saison d'abord */
   if (window.CookSaison) { list.forEach(x => { x.s = CookSaison.ok(x.r ? CookSaison.texteRapide(x.r, ING) : x.m.n + ' ' + (x.m.ings || []).map(i => i + ' ' + (ING[i] ? ING[i].n : '')).join(' ')); }); list.splice(0, list.length, ...list.filter(x => x.s), ...list.filter(x => !x.s)); }
+  nbPage = list.length; updateSub();
   if (!list.length) { $('#chronoList').innerHTML = noteFiltres() + '<p class="note">Aucune recette ne correspond à cette recherche.</p>'; return; }
   $('#chronoList').innerHTML = noteFiltres() + noteBudget() + list.map(({ r, m, s: sa }) => { const b = sa ? ' ' + CookSaison.BADGE : ''; return m ? carteLivre(m, tagCompte(analyseMine(m)) + b) : carteRapide(r, tagCompte(analyse(r)) + b); }).join('');
 }
@@ -924,6 +925,7 @@ function renderRecipes() {
   const box = $('#recList');
   const status = noteFiltres() + (mine.state ? `<p class="note src">${mine.state}</p>` : '');
   if (!list.length) {
+    nbPage = 0; updateSub();
     const msg = !fridge.length ? ['Ajoute des produits', 'Renseigne ce qu’il y a dans tes réserves pour voir les recettes possibles.', '#frigo', '📷']
       : filter === 'gaspi' ? ['Rien d’urgent', 'Aucun produit à consommer dans les 3 jours. Ajoute des dates en touchant tes produits.', '#frigo', '⏰']
       : filter === 'ok' ? ['Pas encore de recette complète', 'Regarde celles où il ne manque qu’un ou deux ingrédients.', null, '🤏']
@@ -935,6 +937,7 @@ function renderRecipes() {
     return;
   }
   box.innerHTML = status + noteBudget() + list.slice(0, 80).map(x => x.html(x.a)).join('');
+  nbPage = Math.min(list.length, 80); updateSub();
 }
 function missingOf(key) {
   if (key.startsWith('r:')) { const r = RECETTES.find(x => x.id === key.slice(2)); if (!r) return null; const a = analyse(r);
@@ -1377,8 +1380,13 @@ function route() {
   if (v === 'chrono') { renderChrono(); window.scrollTo(0, 0); track('friscan-chrono'); }
   updateSub();
 }
+/* 05/12/2026 : sur « Presque prêtes », « Max 30 min », « Anti-gaspi » et « Recettes », le sous-titre donne le nombre de recettes proposées sur la page */
+let nbPage = null;
 function updateSub() {
   const n = fridge.length + placardItems().length;
+  let cv; try { cv = currentView; } catch (e) { cv = 'frigo'; }
+  if ((cv === 'rec' && filter !== 'ok' || cv === 'chrono') && nbPage !== null) {
+    $('#sub').innerHTML = `<span class="nw">${nbPage} recette${nbPage > 1 ? 's' : ''} proposée${nbPage > 1 ? 's' : ''}</span>`; return; }
   const ok = RECETTES.filter(r => { if (!okR(r)) return false; const a = analyse(r); return !a.missing.length && a.used; }).length
     + mine.list.filter(m => { if (!okM(m)) return false; const a = analyseMine(m); return !a.missing.length && !a.unk && a.used; }).length;
   $('#sub').innerHTML = `<span class="nw">${n} produit${n > 1 ? 's' : ''} dans tes réserves</span> · <span class="nw">${ok} recette${ok > 1 ? 's' : ''} possible${ok > 1 ? 's' : ''}</span>`;
