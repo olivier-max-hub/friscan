@@ -170,7 +170,8 @@
   /* ---------- textes ---------- */
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   /* 30/11 : pour ces ingrédients, on garde le nom dit (« tomates pelées », « coulis »…) ; ils comptent quand même comme l'ingrédient pour les recettes */
-  const GARDE_NOM = { sauce_tomate: 1 };
+  /* 05/12/2026 : on garde le nom dit pour les produits qui ont plusieurs sortes (crème fraîche / liquide, lait entier / demi-écrémé, lait d'amande…) */
+  const GARDE_NOM = { sauce_tomate: 1, creme: 1, lait: 1, lait_vegetal: 1, lait_coco: 1, yaourt: 1, fromage: 1, fromage_rape: 1, fromage_frais: 1 };
   const label = a => !a.id ? cap(a.typed) : GARDE_NOM[a.id] && a.typed ? cap(a.typed) : ING[a.id].n;
   const qTxt = (q, u) => window.qteTxt({ qty: q, unit: u });
   const what = (q, u, n) => { n = n.toLowerCase(); if (q == null) return n; const t = qTxt(q, u); return u === 'p' ? t + ' ' + (q <= 1 ? n.replace(/s$/, '') : n) : t + (/^[aeiouyhéèêœ]/.test(n) ? " d'" : ' de ') + n; };
