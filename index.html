@@ -377,7 +377,7 @@ body:has(#v-recette:not([hidden])) main{padding-top:0}
 /* 06/12/2026 : plus de bouton commentaire en haut de page ni flottant (le lien est en bas de page) */
 #toqueH,#toqueF,.chefpop{display:none!important}
 </style>
-<script src="../cookapli/onglets.js?v=8"></script>
+<script src="../cookapli/onglets.js?v=9"></script>
 </head>
 <body>
 <header>
@@ -449,13 +449,14 @@ body:has(#v-recette:not([hidden])) main{padding-top:0}
 
   <!-- RECETTES -->
   <section id="v-rec" hidden>
-    <div class="backbar"><a class="btn alt" href="../recettes/">← Livre de recettes</a></div>
+    <div class="backbar"><a class="ckback" href="../recettes/"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Livre de recettes</a></div>
     <p class="note" id="recIntro"></p>
     <div id="recList" class="cgrid"></div>
   </section>
 
   <!-- 30 MINUTES CHRONO -->
   <section id="v-chrono" hidden>
+    <div class="backbar"><a class="ckback" href="../recettes/"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Livre de recettes</a></div>
     <p class="note chrono-intro">Des recettes prêtes en 30 minutes ou moins, préparation et cuisson comprises : les recettes rapides vérifiées de Cookapli et celles du Livre de recettes 📖.</p>
     <div id="chronoList" class="cgrid"></div>
   </section>
@@ -512,7 +513,7 @@ const store = {
 };
 const pale = g => GROUPS[g] ? GROUPS[g].c + '55' : '#eef8fb';
 
-const VERSION = '77';
+const VERSION = '78';
 let fridge = store.get('fridge', []);
 /* nettoyage : produits reliés à un ingrédient qui n'existe plus */
 if (!Array.isArray(fridge)) fridge = [];
