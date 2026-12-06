@@ -467,7 +467,7 @@ const store = {
 };
 const pale = g => GROUPS[g] ? GROUPS[g].c + '55' : '#eef8fb';
 
-const VERSION = '70';
+const VERSION = '71';
 let fridge = store.get('fridge', []);
 /* nettoyage : produits reliés à un ingrédient qui n'existe plus */
 if (!Array.isArray(fridge)) fridge = [];
@@ -1493,5 +1493,6 @@ window.VOIX_HOTE = { lire: () => ({ fr: fridge, pl: placard, plQ: plQte }), ecri
   toast: (m, u) => toast(m, u), track: (a, b) => track(a, b), guessIng: n => guessIng(n, []) };
 </script>
 <script src="voix.js?v=7"></script>
+<script src="../cookapli/onglets.js?v=1"></script>
 </body>
 </html>
