@@ -373,6 +373,9 @@ body:has(#v-recette:not([hidden])) main{padding-top:0}
 .fbar{position:fixed;left:0;right:0;bottom:calc(var(--bar,0px) + env(safe-area-inset-bottom,0px));z-index:30;background:#fff;border-top:1px solid #d3e6ea;padding:10px 16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;box-shadow:0 -4px 14px rgba(15,107,120,.08)}
 .fbar .btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;margin:0;font-weight:900;text-align:center}
 #v-recette[hidden] .fbar{display:none}
+
+/* 06/12/2026 : plus de bouton commentaire en haut de page ni flottant (le lien est en bas de page) */
+#toqueH,#toqueF,.chefpop{display:none!important}
 </style>
 </head>
 <body>
@@ -508,7 +511,7 @@ const store = {
 };
 const pale = g => GROUPS[g] ? GROUPS[g].c + '55' : '#eef8fb';
 
-const VERSION = '75';
+const VERSION = '76';
 let fridge = store.get('fridge', []);
 /* nettoyage : produits reliés à un ingrédient qui n'existe plus */
 if (!Array.isArray(fridge)) fridge = [];
