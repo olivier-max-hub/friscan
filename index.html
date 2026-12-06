@@ -508,7 +508,7 @@ const store = {
 };
 const pale = g => GROUPS[g] ? GROUPS[g].c + '55' : '#eef8fb';
 
-const VERSION = '73';
+const VERSION = '74';
 let fridge = store.get('fridge', []);
 /* nettoyage : produits reliés à un ingrédient qui n'existe plus */
 if (!Array.isArray(fridge)) fridge = [];
@@ -892,6 +892,8 @@ const VEG_TAG = '<span class="vegtag">Végétarien</span>';
 const VEGAN_TAG = '<span class="vegtag vegan">Vegan</span>';
 const tagMine = m => m.vegan ? VEGAN_TAG : VEG_TAG;
 function isVeg(r) { return /vegetarien/.test(slugify(r.cat || '')); }
+/* vegan : même repérage prudent que le filtre « Végan » (aucun produit animal reconnu dans les ingrédients) */
+function isVegan(r) { try { return !!window.CookFiltres && CookFiltres.okTexte(CookFiltres.texteFriscan(r, ING), ['vegan']); } catch (e) { return false; } }
 function mineVeg(m) { return m.veg || /vegetarien|vegan/.test(slugify((m.cat || '') + ' ' + (m.n || ''))); }
 function recCard(r, a) {
   const [c1, c2] = CATS[r.cat];
@@ -1193,7 +1195,7 @@ function renderRecipe(id, silent, keepScroll) {
     <div class="fhero${r.img ? '' : ' ill'}"${r.img ? '' : ` style="background:linear-gradient(135deg,${c1},${c2})"`}>
       ${r.img ? `<img class="rphoto" src="${esc(r.img)}" alt="${esc(r.n)}" width="720" height="720">` : `<span class="fill" aria-hidden="true">${r.e}</span>`}
       <a class="fback" href="${backHref}" aria-label="Retour : ${esc(backTxt)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
-      ${isVeg(r) ? '<span class="vegstamp">Végétarien</span>' : ''}${r.ia ? `<button type="button" class="iaq" id="iaq" aria-expanded="false" aria-controls="iab">image IA?</button><p class="iabulle" id="iab" hidden>${IA_TXT}</p>` : ''}
+      ${isVeg(r) ? (isVegan(r) ? '<span class="vegstamp vegan">Vegan</span>' : '<span class="vegstamp">Végétarien</span>') : ''}${r.ia ? `<button type="button" class="iaq" id="iaq" aria-expanded="false" aria-controls="iab">image IA?</button><p class="iabulle" id="iab" hidden>${IA_TXT}</p>` : ''}
     </div>
     <div class="fsheet">
       <h2 class="ftitle">${esc(r.n)}</h2>
