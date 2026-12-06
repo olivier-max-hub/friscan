@@ -377,7 +377,7 @@ body:has(#v-recette:not([hidden])) main{padding-top:0}
 /* 06/12/2026 : plus de bouton commentaire en haut de page ni flottant (le lien est en bas de page) */
 #toqueH,#toqueF,.chefpop{display:none!important}
 </style>
-<script src="../cookapli/onglets.js?v=9"></script>
+<script src="../cookapli/onglets.js?v=10"></script>
 </head>
 <body>
 <header>
@@ -513,7 +513,7 @@ const store = {
 };
 const pale = g => GROUPS[g] ? GROUPS[g].c + '55' : '#eef8fb';
 
-const VERSION = '78';
+const VERSION = '79';
 let fridge = store.get('fridge', []);
 /* nettoyage : produits reliés à un ingrédient qui n'existe plus */
 if (!Array.isArray(fridge)) fridge = [];
@@ -1221,11 +1221,12 @@ function renderRecipe(id, silent, keepScroll) {
       }).join('')}</ul>
       ${k !== 1 ? `<p class="persnote">Quantités calculées pour ${n} personne${n > 1 ? 's' : ''}. Les quantités écrites dans les étapes restent celles de la recette d’origine (${r.pers} personne${r.pers > 1 ? 's' : ''}).</p>` : ''}
       <div class="fsech"><h3>Préparation</h3></div>
+      <button type="button" class="fchef" id="chefCard"><span class="fc-i" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span><span class="fc-t"><b>Cuisine avec Léa ou Hugo</b><small>Ils te lisent chaque étape à voix haute</small></span></button>
       <div class="rsteps">${r.steps.map((s, n) => `<div class="rstep"><span class="rnum">${n + 1}</span><p>${esc(s)}</p></div>`).join('')}</div>
       <div id="batchInfo"></div>
       ${fromFridge.length || fromPl.length ? `<div class="card mzcard"><img class="mzgoute" src="${MZ}goute.webp" alt="" width="264" height="502"><h3>Bon appétit !</h3><p class="note">Une fois le plat préparé, retire de tes réserves les produits utilisés : ${esc(fromFridge.concat(fromPl).map(x => ING[x[0]].n.toLowerCase()).join(', '))}. Les quantités connues sont déduites.</p><div><button class="btn" id="cooked">🍽️ J’ai cuisiné ça</button></div></div>` : ''}
     </div>
-    <div class="fbar">${a.missing.length ? `<button class="btn alt" type="button" id="toCourses">+ ${a.missing.length} aux courses</button>` : `<a class="btn alt" href="${COURSES_URL}">Ma liste</a>`}<button type="button" class="btn" id="chefBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg> Mode cuisine</button></div>`;
+    <div class="fbar">${a.missing.length ? `<button class="btn alt" type="button" id="toCourses">+ ${a.missing.length} aux courses</button>` : `<a class="btn alt" href="${COURSES_URL}">Ma liste</a>`}<button type="button" class="btn" id="chefBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg> Avec un chef</button></div>`;
   if (window.CookBatch) CookBatch.monter($('#batchInfo'), r.n);
   const iq = $('#iaq');
   if (iq) iq.onclick = e => { e.stopPropagation(); const b = $('#iab'); b.hidden = !b.hidden; iq.setAttribute('aria-expanded', !b.hidden); };
@@ -1233,7 +1234,8 @@ function renderRecipe(id, silent, keepScroll) {
   const tc = $('#toCourses');
   if (tc) tc.onclick = () => { const x = missingOf('r:' + r.id); addToCourses(x.items, x.src); tc.disabled = true; tc.textContent = '✓ Ajouté'; };
   /* 03/12/2026 — « Voir la recette avec un chef » : même lecteur que le Livre (Léa ou Hugo). Sans voix enregistrée, c'est la voix de l'appareil qui lit. */
-  const chb = $('#chefBtn');
+  const chb = $('#chefBtn'), chc = $('#chefCard');
+  if (chc) chc.onclick = () => chb && chb.click();
   if (chb) chb.onclick = () => {
     const R = { name: r.n, cat: r.cat, type: '', notes: [], steps: r.steps.slice(),
       ingredients: r.ing.map(([i, qty, opt, lbl]) => (qty ? qtyScale(qty, k) + ' ' : '') + String(lbl || ING[i].n).toLowerCase() + (opt ? ' (facultatif)' : '')) };
