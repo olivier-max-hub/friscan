@@ -377,6 +377,7 @@ body:has(#v-recette:not([hidden])) main{padding-top:0}
 /* 06/12/2026 : plus de bouton commentaire en haut de page ni flottant (le lien est en bas de page) */
 #toqueH,#toqueF,.chefpop{display:none!important}
 </style>
+<script src="../cookapli/onglets.js?v=8"></script>
 </head>
 <body>
 <header>
@@ -511,7 +512,7 @@ const store = {
 };
 const pale = g => GROUPS[g] ? GROUPS[g].c + '55' : '#eef8fb';
 
-const VERSION = '76';
+const VERSION = '77';
 let fridge = store.get('fridge', []);
 /* nettoyage : produits reliés à un ingrédient qui n'existe plus */
 if (!Array.isArray(fridge)) fridge = [];
@@ -1551,6 +1552,5 @@ window.VOIX_HOTE = { lire: () => ({ fr: fridge, pl: placard, plQ: plQte }), ecri
   toast: (m, u) => toast(m, u), track: (a, b) => track(a, b), guessIng: n => guessIng(n, []) };
 </script>
 <script src="voix.js?v=7"></script>
-<script src="../cookapli/onglets.js?v=7"></script>
 </body>
 </html>
