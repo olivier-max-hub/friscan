@@ -927,7 +927,7 @@ const okR = r => !FA.length || CookFiltres.ok(CookFiltres.texteFriscan(r, ING), 
 const estPrep = m => /preparation/.test(norm(m.cat || ''));
 const okM = m => !estPrep(m) && (!FA.length || CookFiltres.okTexte(CookFiltres.texteFiche(m.n, m.f, m.type), FA));
 /* profil « Petit budget » (id antigaspi) : les recettes les moins chères d'abord */
-const PETIT_BUDGET = (() => { try { const a = JSON.parse(localStorage.getItem('cookapli.accueil') || 'null'); return !!(a && a.profil === 'antigaspi'); } catch (e) { return false; } })();
+const PETIT_BUDGET = (() => { try { const a = JSON.parse(localStorage.getItem('cookapli.accueil') || 'null'); return !!(a && ((a.options && a.options.budget) || a.profil === 'antigaspi')); } catch (e) { return false; } })();
 const ppR = r => { const b = window.CookBudget && CookBudget.pret() ? CookBudget.recetteFriscan(r, ING) : null; return b && b.pp ? b.pp : Infinity; };
 const ppM = m => { const b = m.f && window.CookCalc && window.CookBudget && CookBudget.pret() ? CookCalc.budget(m.f, t => guessIng(t)) : null; return b && b.pp ? b.pp : Infinity; };
 const noteBudget = () => PETIT_BUDGET ? '<p class="note">💶 Petit budget : de la moins chère à la plus chère</p>' : '';
